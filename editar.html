@@ -1,0 +1,2158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Omega Engine v3.0 - Advanced Edition</title>
+    <style>
+        :root {
+            --bg-dark: #1a1a1a;
+            --bg-panel: #252526;
+            --bg-header: #2d2d30;
+            --accent: #0e639c;
+            --accent-hover: #1177bb;
+            --text-main: #cccccc;
+            --text-light: #ffffff;
+            --border: #3e3e42;
+            --input-bg: #3c3c3c;
+            --success: #4ec9b0;
+            --danger: #f48771;
+            --warning: #dcdcaa;
+            
+            --node-header-event: #8e2a2a;
+            --node-header-action: #2a5b8e;
+            --node-header-logic: #8e8e2a; 
+            --node-header-math: #2a8e56;
+            --node-header-data: #555555;
+            --node-header-physics: #6a2a8e;
+            --node-header-particle: #8e5a2a;
+            --socket-exec: #ffffff;
+            --socket-data: #4ec9b0;
+            --socket-bool: #d13838;
+        }
+
+        * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+        
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            height: 50px;
+            background: linear-gradient(180deg, var(--bg-header) 0%, #1f1f1f 100%);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            border-bottom: 2px solid var(--accent);
+            justify-content: space-between;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .main-layout {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 50px);
+            overflow: hidden;
+        }
+
+        .panel {
+            background-color: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #panel-hierarchy { width: 280px; }
+        #panel-viewport { flex: 1; }
+        #panel-inspector { width: 480px; }
+
+        .panel-header {
+            padding: 10px 15px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            background: linear-gradient(180deg, var(--bg-header) 0%, var(--bg-panel) 100%);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        #hierarchy-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .tree-item {
+            padding: 8px 15px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid #2d2d2d;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .tree-item:hover {
+            background-color: #2a2d2e;
+        }
+
+        .tree-item.active {
+            background-color: #37373d;
+            color: white;
+            border-left: 3px solid var(--accent);
+        }
+
+        .tree-item-icon {
+            font-size: 1rem;
+        }
+
+        #viewport-container {
+            background-color: #0a0a0a;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex: 1;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        #game-scene {
+            width: 1024px;
+            height: 768px;
+            background: linear-gradient(180deg, #001122 0%, #000000 100%);
+            position: relative;
+            box-shadow: 0 0 40px rgba(14, 99, 156, 0.3);
+            overflow: hidden;
+            border: 2px solid #1a1a1a;
+        }
+
+        .debug-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.8);
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.75rem;
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .tabs {
+            display: flex;
+            background: var(--bg-header);
+            flex-shrink: 0;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            opacity: 0.6;
+            transition: all 0.2s;
+            border-bottom: 2px solid transparent;
+        }
+
+        .tab:hover {
+            opacity: 0.8;
+            background: rgba(255,255,255,0.05);
+        }
+
+        .tab.active {
+            opacity: 1;
+            border-bottom: 2px solid var(--accent);
+            background: var(--bg-panel);
+        }
+
+        .inspector-content {
+            padding: 15px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        /* Maximized node view (fullscreen editor) */
+        #node-view.maximized { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 2000; background: var(--bg-dark); }
+        #node-view.maximized #graph-container { height: calc(100vh - 60px); }
+
+        .prop-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 4px;
+            border-left: 3px solid var(--accent);
+        }
+
+        .prop-section-title {
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+        }
+
+        .prop-row {
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .prop-row label {
+            font-size: 0.75rem;
+            margin-bottom: 6px;
+            color: #999;
+            font-weight: 500;
+        }
+
+        input, textarea, select {
+            background-color: var(--input-bg);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 8px;
+            font-family: 'Consolas', monospace;
+            width: 100%;
+            outline: none;
+            border-radius: 3px;
+            transition: all 0.2s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 2px rgba(14, 99, 156, 0.2);
+        }
+
+        .btn {
+            background: linear-gradient(180deg, var(--accent) 0%, var(--accent-hover) 100%);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 8px rgba(14, 99, 156, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-danger {
+            background: linear-gradient(180deg, #f48771 0%, #e74c3c 100%);
+        }
+
+        .btn-success {
+            background: linear-gradient(180deg, #4ec9b0 0%, #3ea88f 100%);
+            color: #000;
+            font-weight: bold;
+        }
+
+        .toolbar-group {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        #graph-container {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #1a1a1a 0%, #0d0d0d 100%);
+            position: relative;
+            overflow: hidden;
+            background-image: 
+                linear-gradient(rgba(14, 99, 156, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(14, 99, 156, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+        }
+
+        #graph-content {
+            transform-origin: 0 0;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            pointer-events: none;
+        }
+
+        .node, .cable, .socket {
+            pointer-events: all;
+        }
+
+        #selection-box {
+            position: absolute;
+            border: 2px solid var(--accent);
+            background: rgba(14, 99, 156, 0.1);
+            pointer-events: none;
+            display: none;
+            z-index: 999;
+        }
+
+        .cable {
+            fill: none;
+            stroke: #666;
+            stroke-width: 3px;
+            stroke-linecap: round;
+            cursor: pointer;
+            transition: all 0.2s;
+            filter: drop-shadow(0 0 3px rgba(0,0,0,0.5));
+        }
+
+        .cable:hover {
+            stroke: var(--danger);
+            stroke-width: 5px;
+            filter: drop-shadow(0 0 8px var(--danger));
+        }
+
+        .cable.exec {
+            stroke: #fff;
+            stroke-width: 4px;
+        }
+
+        .node {
+            position: absolute;
+            background: linear-gradient(180deg, #2a2a2a 0%, #1f1f1f 100%);
+            border: 1px solid #444;
+            border-radius: 8px;
+            min-width: 180px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.7);
+            z-index: 1;
+            color: #fff;
+            font-size: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+
+        .node:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px rgba(0,0,0,0.8);
+        }
+
+        .node.selected {
+            border: 2px solid var(--accent);
+            box-shadow: 0 0 15px var(--accent);
+            z-index: 10;
+        }
+
+        .node-header {
+            padding: 8px 12px;
+            font-weight: bold;
+            cursor: grab;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+            background: linear-gradient(180deg, var(--node-color) 0%, color-mix(in srgb, var(--node-color) 70%, black) 100%);
+        }
+
+        .node-header:active {
+            cursor: grabbing;
+        }
+
+        .node-body {
+            padding: 10px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .socket-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 26px;
+            padding: 0 12px;
+            position: relative;
+        }
+
+        .socket {
+            width: 14px;
+            height: 14px;
+            background: #555;
+            border: 2px solid #222;
+            cursor: crosshair;
+            transition: all 0.2s;
+            position: absolute;
+            z-index: 10;
+        }
+
+        .socket:hover {
+            transform: scale(1.4);
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .socket.exec {
+            background-color: var(--socket-exec);
+            border-radius: 3px;
+        }
+
+        .socket.data {
+            background-color: var(--socket-data);
+            border-radius: 50%;
+        }
+
+        .socket.bool {
+            background-color: var(--socket-bool);
+            border-radius: 50%;
+        }
+
+        .socket.left { left: -7px; }
+        .socket.right { right: -7px; }
+
+        .socket-label {
+            font-size: 0.75rem;
+            opacity: 0.9;
+        }
+
+        .context-menu {
+            position: absolute;
+            background: linear-gradient(180deg, #2d2d30 0%, #1f1f1f 100%);
+            border: 1px solid var(--accent);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.8);
+            min-width: 200px;
+            z-index: 9999;
+            padding: 8px 0;
+            border-radius: 6px;
+            display: none;
+            animation: fadeIn 0.15s ease-out;
+            max-height: 60vh;
+            overflow: auto;
+        }
+
+        .ctx-header {
+            padding: 8px 15px;
+            font-size: 0.7rem;
+            color: var(--accent);
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+
+        .ctx-item {
+            padding: 10px 18px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            color: var(--text-main);
+            transition: all 0.1s;
+        }
+
+        .ctx-item:hover {
+            background: var(--accent);
+            color: white;
+        }
+
+        .ctx-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent 0%, var(--border) 50%, transparent 100%);
+            margin: 6px 0;
+        }
+
+        .particle {
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: particleFade 1s forwards;
+        }
+
+        @keyframes particleFade {
+            from { opacity: 1; transform: scale(1); }
+            to { opacity: 0; transform: scale(0); }
+        }
+
+        .selected-object {
+            outline: 3px solid var(--accent) !important;
+            outline-offset: 3px;
+        }
+
+        .checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        .hidden { display: none !important; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Stats Panel */
+        .stats-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0,0,0,0.85);
+            padding: 12px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.7rem;
+            border: 1px solid var(--accent);
+            min-width: 150px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 4px;
+            gap: 15px;
+        }
+
+        .stat-label {
+            color: #888;
+        }
+
+        .stat-value {
+            color: var(--success);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div style="display:flex; align-items:center; gap:15px;">
+            <span style="color:var(--accent); font-size:1.4rem;">⚡</span> 
+            <div>
+                <div style="font-weight: bold; font-size: 1.1rem;">OMEGA ENGINE</div>
+                <div style="font-size: 0.65rem; opacity: 0.6;">Advanced Edition v3.0</div>
+            </div>
+        </div>
+        <div class="toolbar-group">
+            <label class="checkbox-wrapper">
+                <input type="checkbox" id="chk-hide-cursor"> Ocultar Cursor
+            </label>
+            <label class="checkbox-wrapper">
+                <input type="checkbox" id="chk-debug" checked> Debug
+            </label>
+            <label class="checkbox-wrapper">
+                <input type="checkbox" id="chk-physics" checked> Física
+            </label>
+            <div style="width: 1px; height: 25px; background: #444;"></div>
+            <button class="btn" id="btn-play">▶ JUGAR (ESC)</button>
+            <button class="btn hidden" id="btn-stop" style="background: linear-gradient(180deg, #f48771 0%, #e74c3c 100%);">⏹ DETENER</button>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <aside class="panel" id="panel-hierarchy">
+            <div class="panel-header">
+                <span>Jerarquía</span>
+                <small id="obj-count" style="opacity:0.6">0 objetos</small>
+            </div>
+            <ul id="hierarchy-list"></ul>
+        </aside>
+
+        <section id="panel-viewport" class="panel">
+            <div id="viewport-container">
+                <div id="game-scene">
+                    <div class="stats-panel hidden" id="stats-panel">
+                        <div class="stat-row">
+                            <span class="stat-label">FPS:</span>
+                            <span class="stat-value" id="stat-fps">60</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Objects:</span>
+                            <span class="stat-value" id="stat-objects">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Particles:</span>
+                            <span class="stat-value" id="stat-particles">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span class="stat-label">Camera:</span>
+                            <span class="stat-value" id="stat-camera">0,0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <aside class="panel" id="panel-inspector">
+            <div class="tabs">
+                <div class="tab active" data-target="node-view">📊 Lógica Visual</div>
+                <div class="tab" data-target="inspector-view">⚙️ Propiedades</div>
+                <div class="tab" data-target="components-view">🧩 Componentes</div>
+            </div>
+
+            <div id="node-view" class="inspector-content" style="padding:0; overflow:hidden;">
+                <div style="padding:10px 15px; background:#1e1e1e; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                    <div style="display:flex; gap:12px; align-items:center;">
+                        <button class="btn btn-icon" id="btn-maximize" title="Maximizar">⛶</button>
+                        <span id="graph-title" style="font-size:0.85rem; font-weight:bold; color:#888;">&lt;Selecciona un Objeto&gt;</span>
+                    </div>
+                    <button class="btn btn-success" id="btn-apply-nodes" style="font-size:0.75rem; padding:6px 12px;">⚡ APLICAR</button>
+                </div>
+                
+                <div id="graph-container">
+                    <div id="graph-content">
+                        <svg id="connections-layer" style="position:absolute; top:0; left:0; width:100%; height:100%; overflow:visible; pointer-events:none" preserveAspectRatio="none"></svg>
+                    </div>
+                    <div id="selection-box"></div>
+                </div>
+                
+                <div style="position:absolute; bottom:20px; right:20px; color:#555; font-size:0.7rem; pointer-events:none; text-align:right;">
+                    <b>Click Derecho:</b> Menú | <b>Ctrl+C/V:</b> Copiar/Pegar<br>
+                    <b>Rueda:</b> Pan | <b>Delete:</b> Eliminar
+                </div>
+            </div>
+
+            <div id="inspector-view" class="inspector-content hidden">
+                <div id="properties-form" class="hidden">
+                    <div class="prop-section">
+                        <div class="prop-section-title">🎯 Transform</div>
+                        <div class="prop-row">
+                            <label>Posición X</label>
+                            <input type="number" id="prop-x">
+                        </div>
+                        <div class="prop-row">
+                            <label>Posición Y</label>
+                            <input type="number" id="prop-y">
+                        </div>
+                        <div class="prop-row">
+                            <label>Rotación (grados)</label>
+                            <input type="number" id="prop-rotation" value="0">
+                        </div>
+                        <div class="prop-row">
+                            <label>Escala</label>
+                            <input type="number" id="prop-scale" value="1" step="0.1" min="0.1">
+                        </div>
+                    </div>
+
+                    <div class="prop-section">
+                        <div class="prop-section-title">🎨 Apariencia</div>
+                        <div class="prop-row">
+                            <label>Color</label>
+                            <input type="color" id="prop-color" value="#007acc">
+                        </div>
+                        <div class="prop-row">
+                            <label>Opacidad</label>
+                            <input type="range" id="prop-opacity" min="0" max="1" step="0.1" value="1">
+                        </div>
+                    </div>
+
+                    <div class="prop-section">
+                        <div class="prop-section-title">📦 General</div>
+                        <div class="prop-row">
+                            <label>Tag</label>
+                            <input type="text" id="prop-id" disabled>
+                        </div>
+                        <div class="prop-row">
+                            <label>Nombre Custom</label>
+                            <input type="text" id="prop-name" placeholder="Sin nombre">
+                        </div>
+                        <div class="prop-row">
+                            <label>Capa Z</label>
+                            <input type="number" id="prop-layer" value="5" min="0" max="100">
+                        </div>
+                    </div>
+
+                    <div style="margin-top:20px;">
+                        <button class="btn btn-danger" style="width:100%" id="btn-delete">🗑️ Eliminar Objeto</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="components-view" class="inspector-content hidden">
+                <div class="prop-section">
+                    <div class="prop-section-title">🧩 Componentes Disponibles</div>
+                    <div style="display:flex; flex-direction:column; gap:8px;">
+                        <button class="btn" onclick="ComponentSystem.addComponent('rigidbody')">⚛️ Rigidbody</button>
+                        <button class="btn" onclick="ComponentSystem.addComponent('collider')">🛡️ Collider</button>
+                        <button class="btn" onclick="ComponentSystem.addComponent('particle')">✨ Particle Emitter</button>
+                        <button class="btn" onclick="ComponentSystem.addComponent('audio')">🔊 Audio Source</button>
+                    </div>
+                </div>
+                <div id="component-list"></div>
+            </div>
+        </aside>
+    </div>
+
+    <div id="ctx-menu" class="context-menu"></div>
+
+    <script>
+        // ============ IMPROVED INPUT SYSTEM ============
+        const Input = {
+            keys: new Set(),
+            keysPrev: new Set(),
+            mouse: { x: 0, y: 0, worldX: 0, worldY: 0 },
+            mouseButtons: new Set(),
+            captureMode: null,
+
+            init() {
+                window.addEventListener('keydown', e => {
+                    if (this.captureMode) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (e.key === 'Escape') this.captureMode.cancel();
+                        else this.captureMode.confirm(e.key.toLowerCase());
+                        return;
+                    }
+                    this.keys.add(e.key.toLowerCase());
+                });
+                window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
+                window.addEventListener('mousedown', e => this.mouseButtons.add(e.button));
+                window.addEventListener('mouseup', e => this.mouseButtons.delete(e.button));
+
+                const scene = document.getElementById('game-scene');
+                window.addEventListener('mousemove', e => {
+                    const rect = scene.getBoundingClientRect();
+                    this.mouse.x = e.clientX - rect.left;
+                    this.mouse.y = e.clientY - rect.top;
+                    // World coordinates (with camera)
+                    this.mouse.worldX = this.mouse.x - Camera.x;
+                    this.mouse.worldY = this.mouse.y - Camera.y;
+                });
+            },
+
+            update() {
+                this.keysPrev = new Set(this.keys);
+            },
+
+            isDown(key) {
+                return this.keys.has(key.toLowerCase());
+            },
+
+            isJustPressed(key) {
+                const k = key.toLowerCase();
+                return this.keys.has(k) && !this.keysPrev.has(k);
+            },
+
+            isJustReleased(key) {
+                const k = key.toLowerCase();
+                return !this.keys.has(k) && this.keysPrev.has(k);
+            },
+
+            getAxis(type, player = 1) {
+                let x = 0, y = 0;
+                const maps = {
+                    1: { up: 'w', down: 's', left: 'a', right: 'd' },
+                    2: { up: 'arrowup', down: 'arrowdown', left: 'arrowleft', right: 'arrowright' }
+                };
+                
+                if (type === 'wasd') {
+                    const m = maps[player] || maps[1];
+                    if (this.isDown(m.up)) y = -1;
+                    if (this.isDown(m.down)) y = 1;
+                    if (this.isDown(m.left)) x = -1;
+                    if (this.isDown(m.right)) x = 1;
+                }
+                
+                if (x !== 0 && y !== 0) {
+                    const len = Math.sqrt(x * x + y * y);
+                    x /= len;
+                    y /= len;
+                }
+                return { x, y };
+            },
+
+            startCapture(onCapture, onCancel) {
+                this.captureMode = {
+                    confirm: (k) => { this.captureMode = null; onCapture(k); },
+                    cancel: () => { this.captureMode = null; if (onCancel) onCancel(); }
+                };
+            }
+        };
+
+        // ============ CAMERA SYSTEM ============
+        const Camera = {
+            x: 0,
+            y: 0,
+            target: null,
+            smoothing: 0.1,
+            bounds: { minX: -500, maxX: 500, minY: -500, maxY: 500 },
+
+            follow(target) {
+                this.target = target;
+            },
+
+            update() {
+                if (this.target && this.target.transform) {
+                    const scene = document.getElementById('game-scene');
+                    const targetX = -(this.target.transform.x - scene.offsetWidth / 2);
+                    const targetY = -(this.target.transform.y - scene.offsetHeight / 2);
+
+                    this.x += (targetX - this.x) * this.smoothing;
+                    this.y += (targetY - this.y) * this.smoothing;
+
+                    // Apply to scene
+                    scene.style.transform = `translate(${this.x}px, ${this.y}px)`;
+                }
+            },
+
+            reset() {
+                this.x = 0;
+                this.y = 0;
+                this.target = null;
+                const scene = document.getElementById('game-scene');
+                scene.style.transform = 'translate(0px, 0px)';
+            }
+        };
+
+        // ============ PHYSICS SYSTEM ============
+        const Physics = {
+            gravity: 0.5,
+            enabled: true,
+
+            applyGravity(obj) {
+                if (!this.enabled) return;
+                if (obj.components && obj.components.rigidbody && obj.components.rigidbody.useGravity) {
+                    obj.velocity.y += this.gravity;
+                }
+            },
+
+            applyVelocity(obj) {
+                if (obj.velocity) {
+                    obj.transform.x += obj.velocity.x;
+                    obj.transform.y += obj.velocity.y;
+                    obj.requestUpdatePos();
+                }
+            },
+
+            checkCollision(a, b) {
+                const rectA = a.getBoundingClientRect();
+                const rectB = b.getBoundingClientRect();
+                return !(rectA.right < rectB.left || 
+                         rectA.left > rectB.right || 
+                         rectA.bottom < rectB.top || 
+                         rectA.top > rectB.bottom);
+            }
+        };
+
+        // ============ PARTICLE SYSTEM ============
+        const ParticleSystem = {
+            particles: [],
+
+            emit(x, y, config = {}) {
+                const defaults = {
+                    count: 10,
+                    color: '#ff6b00',
+                    size: 4,
+                    speed: 3,
+                    lifetime: 1000,
+                    spread: 360
+                };
+                const settings = { ...defaults, ...config };
+
+                for (let i = 0; i < settings.count; i++) {
+                    const angle = (Math.random() * settings.spread - settings.spread / 2) * Math.PI / 180;
+                    const speed = Math.random() * settings.speed + 1;
+                    
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    particle.style.left = x + 'px';
+                    particle.style.top = y + 'px';
+                    particle.style.width = settings.size + 'px';
+                    particle.style.height = settings.size + 'px';
+                    particle.style.background = settings.color;
+                    
+                    const vx = Math.cos(angle) * speed;
+                    const vy = Math.sin(angle) * speed;
+                    
+                    Engine.scene.appendChild(particle);
+                    this.particles.push({ el: particle, vx, vy, life: settings.lifetime });
+                }
+            },
+
+            update(dt) {
+                this.particles = this.particles.filter(p => {
+                    p.life -= dt;
+                    if (p.life <= 0) {
+                        p.el.remove();
+                        return false;
+                    }
+                    
+                    const x = parseFloat(p.el.style.left);
+                    const y = parseFloat(p.el.style.top);
+                    p.el.style.left = (x + p.vx) + 'px';
+                    p.el.style.top = (y + p.vy) + 'px';
+                    return true;
+                });
+            }
+        };
+
+        // ============ COMPONENT SYSTEM ============
+        const ComponentSystem = {
+            definitions: {
+                rigidbody: {
+                    name: 'Rigidbody',
+                    icon: '⚛️',
+                    defaults: { useGravity: true, mass: 1, drag: 0.99 }
+                },
+                collider: {
+                    name: 'Collider',
+                    icon: '🛡️',
+                    defaults: { isTrigger: false, size: { w: 20, h: 20 } }
+                },
+                particle: {
+                    name: 'Particle Emitter',
+                    icon: '✨',
+                    defaults: { rate: 10, color: '#ff6b00', autoEmit: false }
+                },
+                audio: {
+                    name: 'Audio Source',
+                    icon: '🔊',
+                    defaults: { volume: 1, loop: false, autoPlay: false }
+                }
+            },
+
+            addComponent(type) {
+                if (!Engine.selectedElement) {
+                    alert('Selecciona un objeto primero');
+                    return;
+                }
+                
+                const obj = Engine.selectedElement;
+                if (!obj.components) obj.components = {};
+                
+                if (obj.components[type]) {
+                    alert('Este componente ya existe en el objeto');
+                    return;
+                }
+                
+                const def = this.definitions[type];
+                obj.components[type] = { ...def.defaults };
+                this.refreshComponentList();
+            },
+
+            removeComponent(type) {
+                if (Engine.selectedElement && Engine.selectedElement.components) {
+                    delete Engine.selectedElement.components[type];
+                    this.refreshComponentList();
+                }
+            },
+
+            refreshComponentList() {
+                const list = document.getElementById('component-list');
+                list.innerHTML = '';
+                
+                if (!Engine.selectedElement || !Engine.selectedElement.components) return;
+                
+                Object.keys(Engine.selectedElement.components).forEach(type => {
+                    const def = this.definitions[type];
+                    const section = document.createElement('div');
+                    section.className = 'prop-section';
+                    section.innerHTML = `
+                        <div class="prop-section-title">${def.icon} ${def.name}</div>
+                        <button class="btn btn-danger" onclick="ComponentSystem.removeComponent('${type}')" style="width:100%; margin-top:10px;">
+                            Eliminar Componente
+                        </button>
+                    `;
+                    list.appendChild(section);
+                });
+            }
+        };
+
+        // ============ UTILS ============
+        const Utils = {
+            hexToRgba(hex, alpha) {
+                let r = 0, g = 0, b = 0;
+                if (hex.length === 4) {
+                    r = "0x" + hex[1] + hex[1];
+                    g = "0x" + hex[2] + hex[2];
+                    b = "0x" + hex[3] + hex[3];
+                } else if (hex.length === 7) {
+                    r = "0x" + hex[1] + hex[2];
+                    g = "0x" + hex[3] + hex[4];
+                    b = "0x" + hex[5] + hex[6];
+                }
+                return `rgba(${+r},${+g},${+b},${alpha})`;
+            }
+        };
+
+        // ============ UI BUILDER ============
+        const UIBuilder = {
+            keyBind: (nodeProxy, propName) => {
+                const val = nodeProxy.properties[propName] || 'Sin Asignar';
+                const id = `bind-${Math.random().toString(36).substr(2, 9)}`;
+                setTimeout(() => {
+                    const btn = document.getElementById(id);
+                    if (!btn) return;
+                    btn.onclick = (e) => {
+                        e.stopPropagation();
+                        btn.innerText = "Pulsa tecla...";
+                        btn.style.background = 'var(--accent)';
+                        Input.startCapture(
+                            (k) => {
+                                btn.innerText = k.toUpperCase();
+                                btn.style.background = '';
+                                const node = GraphSystem.nodes.find(n => n.id === btn.dataset.nodeId);
+                                if (node) node.properties[propName] = k;
+                            },
+                            () => {
+                                btn.innerText = nodeProxy.properties[propName] || 'Sin Asignar';
+                                btn.style.background = '';
+                            }
+                        );
+                    };
+                }, 0);
+                return `<button id="${id}" data-node-id="${nodeProxy.id}" style="background:#333; border:1px solid #555; color:#fff; width:90%; margin:0 auto; padding:6px; cursor:pointer; font-family:monospace; text-align:center; border-radius:3px; font-size:0.75rem;">${val.toUpperCase()}</button>`;
+            }
+        };
+
+        // ============ NODE DEFINITIONS ============
+        const NodeDefinitions = {
+            'EVENT_UPDATE': { label: 'Event: Update', cat: 'Eventos', color: 'var(--node-header-event)', inputs: [], outputs: [{ id: 'exec', label: 'Siempre', type: 'exec' }] },
+            'EVENT_START': { label: 'Event: Start', cat: 'Eventos', color: 'var(--node-header-event)', inputs: [], outputs: [{ id: 'exec', label: 'Inicio', type: 'exec' }] },
+            'EVENT_INPUT_KEY': { label: 'Input Key', cat: 'Eventos', color: 'var(--node-header-event)', inputs: [], outputs: [{ id: 'pressed', label: 'Pressed', type: 'exec' }, { id: 'released', label: 'Released', type: 'exec' }], properties: { key: 'e' }, customUI: (n) => `<div style="padding:5px">${UIBuilder.keyBind(n, 'key')}</div>` },
+            'EVENT_COLLIDE': { label: 'Event: OnCollision', cat: 'Eventos', color: 'var(--node-header-event)', inputs: [], outputs: [{ id: 'exec', label: 'OnCollide', type: 'exec' }], properties: { tag: '' }, customUI: (n) => `<div style="padding:6px"><input data-name="tag" placeholder="tag objetivo" value="${n.properties.tag || ''}" style="width:100%; background:#111; color:#fff; border:1px solid #444; padding:4px;"></div>` },
+            
+            // Logic
+            'CONDITION_KEY_HOLD': { label: 'Key Hold?', cat: 'Lógica', color: 'var(--node-header-logic)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }], outputs: [{ id: 'true', label: 'Yes', type: 'exec' }, { id: 'false', label: 'No', type: 'exec' }], properties: { key: 'space' }, customUI: (n) => `<div style="padding:5px">${UIBuilder.keyBind(n, 'key')}</div>` },
+            'CONDITION_DISTANCE': { label: 'Distancia <', cat: 'Lógica', color: 'var(--node-header-logic)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'tx', label: 'Target X', type: 'data', hasField: true, default: 0 }, { id: 'ty', label: 'Target Y', type: 'data', hasField: true, default: 0 }, { id: 'dist', label: 'Rango', type: 'data', hasField: true, default: 50 }], outputs: [{ id: 'true', label: 'True', type: 'exec' }, { id: 'false', label: 'False', type: 'exec' }] },
+
+            // Data
+            'DATA_GET_POS': { label: 'Get My Position', cat: 'Data', color: 'var(--node-header-data)', inputs: [], outputs: [{ id: 'x', label: 'X', type: 'data' }, { id: 'y', label: 'Y', type: 'data' }] },
+            'DATA_MOUSE_POS': { label: 'Get Mouse Pos', cat: 'Data', color: 'var(--node-header-data)', inputs: [], outputs: [{ id: 'x', label: 'X', type: 'data' }, { id: 'y', label: 'Y', type: 'data' }] },
+            'VAR_SET': { label: 'Set Var', cat: 'Variables', color: 'var(--node-header-data)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'val', label: 'Value', type: 'data', hasField: true, default: 0 }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }], properties: { name: 'var1', type: 'int', default: 0 }, customUI: (n) => `<div style="padding:6px"><input data-name="name" placeholder="nombre" value="${n.properties.name}" style="width:100%; background:#111; color:#fff; border:1px solid #444; padding:4px;"></div>` },
+            'VAR_GET': { label: 'Get Var', cat: 'Variables', color: 'var(--node-header-data)', inputs: [], outputs: [{ id: 'val', label: 'Value', type: 'data' }], properties: { name: 'var1' }, customUI: (n) => `<div style="padding:6px"><input data-name="name" placeholder="nombre" value="${n.properties.name}" style="width:100%; background:#111; color:#fff; border:1px solid #444; padding:4px;"></div>` },
+
+            // Actions
+            'ACTION_SPAWN': { label: 'Spawn Object', cat: 'Acciones', color: 'var(--node-header-action)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'tag', label: 'Tag', type: 'data', hasField: true, default: 'obj-bullet' }, { id: 'x', label: 'X', type: 'data', hasField: true, default: 0 }, { id: 'y', label: 'Y', type: 'data', hasField: true, default: 0 }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }], properties: { tag: 'obj-bullet' } },
+            'ACTION_DESTROY': { label: 'Destroy Self', cat: 'Acciones', color: 'var(--node-header-action)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }], outputs: [] },
+            'ACTION_MOVE_WASD': { label: 'Move WASD', cat: 'Acciones', color: 'var(--node-header-action)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'speed', label: 'Vel', type: 'data', hasField: true, default: 5 }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }], properties: { speed: 5, player: 1 }, customUI: (n) => `<div style="padding:6px"><label style="font-size:0.8rem;opacity:0.8">Player</label><select data-name="player"><option value="1" ${n.properties.player == 1 ? 'selected' : ''}>1</option><option value="2" ${n.properties.player == 2 ? 'selected' : ''}>2</option></select></div>` },
+            'ACTION_MOVE_FORWARD': { label: 'Move Forward', cat: 'Acciones', color: 'var(--node-header-action)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'speed', label: 'Speed', type: 'data', hasField: true, default: 5 }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }] },
+            'ACTION_ROTATE_MOUSE': { label: 'Look at Mouse', cat: 'Acciones', color: 'var(--node-header-action)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }] },
+            'ACTION_SET_VELOCITY': { label: 'Set Velocity', cat: 'Física', color: 'var(--node-header-physics)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'vx', label: 'Vel X', type: 'data', hasField: true, default: 0 }, { id: 'vy', label: 'Vel Y', type: 'data', hasField: true, default: 0 }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }] },
+            'ACTION_APPLY_DAMAGE': { label: 'Apply Damage', cat: 'Acciones', color: 'var(--node-header-action)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'amount', label: 'Damage', type: 'data', hasField: true, default: 1 }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }], properties: { amount: 1, target: 'other' }, customUI: (n) => `<div style="padding:6px"><select data-name="target"><option value="self" ${n.properties.target === 'self' ? 'selected' : ''}>Self</option><option value="other" ${n.properties.target === 'other' ? 'selected' : ''}>Other</option></select></div>` },
+            'ACTION_EMIT_PARTICLES': { label: 'Emit Particles', cat: 'Efectos', color: 'var(--node-header-particle)', inputs: [{ id: 'exec', label: 'In', type: 'exec' }, { id: 'count', label: 'Count', type: 'data', hasField: true, default: 10 }], outputs: [{ id: 'exec', label: 'Out', type: 'exec' }], properties: { color: '#ff6b00' }, customUI: (n) => `<div style="padding:6px"><input type="color" data-name="color" value="${n.properties.color}" style="width:100%;"></div>` }
+        };
+
+        // ============ GRAPH SYSTEM ============
+        const GraphSystem = {
+            container: document.getElementById('graph-container'),
+            content: document.getElementById('graph-content'),
+            svgLayer: document.getElementById('connections-layer'),
+            selectionBox: document.getElementById('selection-box'),
+            nodes: [],
+            connections: [],
+            _dirtyNodes: new Set(),
+            selection: new Set(),
+            pan: { x: 0, y: 0 },
+            dragState: null,
+            clipboard: null,
+
+            init() {
+                this.container.addEventListener('mousedown', e => this.handleMouseDown(e));
+                window.addEventListener('mousemove', e => this.handleMouseMove(e));
+                window.addEventListener('mouseup', e => this.handleMouseUp(e));
+                this.lastMouse = { x: 0, y: 0 };
+
+                this.container.addEventListener('mousemove', (e) => {
+                    const rect = this.content.getBoundingClientRect();
+                    this.lastMouse.x = e.clientX - rect.left;
+                    this.lastMouse.y = e.clientY - rect.top;
+                });
+
+                window.addEventListener('keydown', (e) => {
+                    if (Engine.isPlaying) return;
+                    if ((e.key === 'Delete' || e.key === 'Backspace') && document.activeElement.tagName !== 'INPUT') this.deleteSelectedNodes();
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'c' && document.activeElement.tagName !== 'INPUT') this.copySelection();
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'v' && document.activeElement.tagName !== 'INPUT') this.pasteSelection();
+                });
+
+                this.container.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    if (Engine.isPlaying) return;
+                    if (e.target.closest('.node')) GraphUI.showNodeContext(e.clientX, e.clientY, e.target.closest('.node').id);
+                    else GraphUI.showNodeSearch(e.clientX, e.clientY);
+                });
+                // schedule connection updates via rAF to avoid excessive work on mousemove
+                this._raf = null;
+            },
+
+            scheduleUpdateConnections() {
+                if (this._raf) return;
+                this._raf = requestAnimationFrame(() => {
+                    // cache content rect once per frame to avoid repeated layout reads
+                    this._lastContentRect = this.content.getBoundingClientRect();
+                    // if we have a dirty set, update socket rects for those nodes then only update connections touching those nodes
+                    if (this._dirtyNodes && this._dirtyNodes.size > 0) {
+                        this._dirtyNodes.forEach(id => {
+                            const node = this.nodes.find(n => n.id === id);
+                            if (node) this.updateSocketRects(node);
+                        });
+                        this.connections.forEach(c => {
+                            if (this._dirtyNodes.has(c.fromNode) || this._dirtyNodes.has(c.toNode)) this.updateCable(c);
+                        });
+                    } else {
+                        // ensure socket rects exist for nodes lacking them
+                        this.nodes.forEach(n => { if (!n.socketRects || Object.keys(n.socketRects).length === 0) this.updateSocketRects(n); });
+                        this.connections.forEach(c => this.updateCable(c));
+                    }
+                    this._raf = null;
+                });
+            },
+
+            clear() {
+                this.content.querySelectorAll('.node').forEach(n => n.remove());
+                this.svgLayer.innerHTML = '';
+                this.nodes = [];
+                this.connections = [];
+                this.selection.clear();
+                this.pan = { x: 0, y: 0 };
+                this.updateTransform();
+            },
+
+            updateTransform() {
+                this.content.style.transform = `translate(${this.pan.x}px, ${this.pan.y}px)`;
+            },
+
+            loadGraph(data) {
+                this.clear();
+                if (!data) return;
+                if (data.pan) {
+                    this.pan = data.pan;
+                    this.updateTransform();
+                }
+                data.nodes.forEach(n => this.createNodeDOM(n.type, n.x, n.y, n.id, n.properties));
+                data.connections.forEach(c => this.addConnection(c.fromNode, c.fromSocket, c.toNode, c.toSocket));
+            },
+
+            serialize() {
+                return {
+                    nodes: this.nodes.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, properties: n.properties })),
+                    connections: this.connections,
+                    pan: this.pan
+                };
+            },
+
+            createNodeDOM(type, x, y, id = null, savedProps = {}) {
+                const nodeId = id || 'node_' + Date.now() + Math.random().toString(36).substr(2, 5);
+                const def = NodeDefinitions[type];
+                const el = document.createElement('div');
+                el.className = 'node';
+                el.id = nodeId;
+                // position nodes with transform to avoid layout thrash
+                el.style.left = '0px';
+                el.style.top = '0px';
+                el.style.transform = `translate(${x}px, ${y}px)`;
+                el.style.setProperty('--node-color', def.color);
+                el.innerHTML = `<div class="node-header"><span>${def.label}</span></div><div class="node-body"></div>`;
+                const body = el.querySelector('.node-body');
+
+                if (def.customUI) {
+                    const customWrapper = document.createElement('div');
+                    const props = { ...(def.properties || {}), ...savedProps };
+                    customWrapper.innerHTML = def.customUI({ id: nodeId, properties: props });
+                    body.appendChild(customWrapper);
+                    if (!this.nodes.find(n => n.id === nodeId)) savedProps = props;
+                }
+
+                def.inputs.forEach(input => {
+                    const row = document.createElement('div');
+                    row.className = 'socket-row row-left';
+                    const socket = this.createSocketHTML(input, nodeId, 'input');
+                    // cache socket element
+                    socketMap[`input:${input.id}`] = socket;
+                    row.appendChild(socket);
+                    row.innerHTML += `<span class="socket-label">${input.label}</span>`;
+                    if (input.hasField) {
+                        const val = savedProps[input.id] !== undefined ? savedProps[input.id] : input.default;
+                        const field = document.createElement('input');
+                        field.style.cssText = 'background:#111; border:1px solid #444; color:#eee; width:70px; font-size:0.7rem; padding:2px 4px; margin-left:8px; border-radius:2px;';
+                        field.value = val;
+                        field.addEventListener('mousedown', e => e.stopPropagation());
+                        field.addEventListener('input', (e) => this.updateNodeProp(nodeId, input.id, e.target.value));
+                        row.appendChild(field);
+                    }
+                    body.appendChild(row);
+                });
+
+                // map to hold socket elements for this node
+                const socketMap = {};
+
+                // outputs
+                def.outputs.forEach(output => {
+                    const row = document.createElement('div');
+                    row.className = 'socket-row row-right';
+                    const socket = this.createSocketHTML(output, nodeId, 'output');
+                    row.innerHTML += `<span class="socket-label">${output.label}</span>`;
+                    row.appendChild(socket);
+                    // cache socket element
+                    socketMap[`output:${output.id}`] = socket;
+                    body.appendChild(row);
+                });
+
+                this.content.appendChild(el);
+
+                // wire up any input fields inside custom UI after DOM is attached
+                setTimeout(() => {
+                    const wrapper = el.querySelector('.node-body');
+                    if (wrapper) {
+                        wrapper.querySelectorAll('[data-name]').forEach(inp => {
+                            inp.addEventListener('mousedown', e => e.stopPropagation());
+                            inp.addEventListener('change', (e) => {
+                                this.updateNodeProp(nodeId, inp.getAttribute('data-name'), inp.value);
+                            });
+                        });
+                    }
+                }, 0);
+
+                // initialize socket rect cache
+                const nodeObj = { id: nodeId, type: type, x: x, y: y, el: el, properties: savedProps, sockets: socketMap, socketRects: {} };
+                this.nodes.push(nodeObj);
+                // prime socket rects for this node
+                this.updateSocketRects(nodeObj);
+                return nodeId;
+            },
+
+            updateSocketRects(node) {
+                if (!node || !node.sockets) return;
+                node.socketRects = node.socketRects || {};
+                Object.keys(node.sockets).forEach(key => {
+                    const el = node.sockets[key];
+                    if (el && el.getBoundingClientRect) {
+                        node.socketRects[key] = el.getBoundingClientRect();
+                    }
+                });
+            },
+
+            updateNodeProp(nodeId, key, val) {
+                const node = this.nodes.find(n => n.id === nodeId);
+                if (node) node.properties[key] = val;
+            },
+
+            createSocketHTML(def, nodeId, type) {
+                const s = document.createElement('div');
+                s.className = `socket ${type === 'input' ? 'left' : 'right'} ${def.type}`;
+                s.dataset.socketId = def.id;
+                s.dataset.type = type;
+                s.dataset.nodeId = nodeId;
+                return s;
+            },
+
+            addConnection(fromNodeId, fromSocketId, toNodeId, toSocketId) {
+                if (fromNodeId === toNodeId) return;
+                const existing = this.connections.find(c => c.toNode === toNodeId && c.toSocket === toSocketId);
+                if (existing) this.removeConnection(existing);
+
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                const fromNode = this.nodes.find(n => n.id === fromNodeId);
+                const isExec = fromNode.el.querySelector(`[data-socket-id="${fromSocketId}"]`).classList.contains('exec');
+                path.classList.add("cable");
+                if (isExec) path.classList.add("exec");
+                this.svgLayer.appendChild(path);
+
+                const conn = { fromNode: fromNodeId, fromSocket: fromSocketId, toNode: toNodeId, toSocket: toSocketId, el: path };
+                this.connections.push(conn);
+                this.updateCable(conn);
+            },
+
+            removeConnection(conn) {
+                conn.el.remove();
+                this.connections = this.connections.filter(c => c !== conn);
+            },
+
+            deleteSelectedNodes() {
+                this.selection.forEach(id => {
+                    const n = this.nodes.find(n => n.id === id);
+                    if (n) {
+                        n.el.remove();
+                        this.connections.filter(c => c.fromNode === id || c.toNode === id).forEach(c => this.removeConnection(c));
+                    }
+                });
+                this.nodes = this.nodes.filter(n => !this.selection.has(n.id));
+                this.selection.clear();
+            },
+
+            updateCable(conn) {
+                const n1 = this.nodes.find(n => n.id === conn.fromNode);
+                const n2 = this.nodes.find(n => n.id === conn.toNode);
+                if (!n1 || !n2) return;
+                // use cached socket elements if available (avoid querySelector)
+                const s1 = (n1.sockets && n1.sockets[`output:${conn.fromSocket}`]) || n1.el.querySelector(`[data-socket-id="${conn.fromSocket}"][data-type="output"]`);
+                const s2 = (n2.sockets && n2.sockets[`input:${conn.toSocket}`]) || n2.el.querySelector(`[data-socket-id="${conn.toSocket}"][data-type="input"]`);
+                if (!s1 || !s2) return;
+                const p1 = this.getSocketPos(s1);
+                const p2 = this.getSocketPos(s2);
+                const ctrl = Math.max(Math.abs(p1.x - p2.x) * 0.5, 50);
+                conn.el.setAttribute("d", `M ${p1.x} ${p1.y} C ${p1.x + ctrl} ${p1.y}, ${p2.x - ctrl} ${p2.y}, ${p2.x} ${p2.y}`);
+            },
+
+            getSocketPos(el) {
+                // try to use cached socket rect (absolute client rect) to avoid layout reads
+                const nodeId = el.dataset.nodeId;
+                const socketKey = `${el.dataset.type}:${el.dataset.socketId}`;
+                let r = null;
+                const node = this.nodes.find(n => n.id === nodeId);
+                if (node && node.socketRects && node.socketRects[socketKey]) {
+                    r = node.socketRects[socketKey];
+                } else {
+                    r = el.getBoundingClientRect();
+                    if (node) {
+                        node.socketRects = node.socketRects || {};
+                        node.socketRects[socketKey] = r;
+                    }
+                }
+                const c = this._lastContentRect || this.content.getBoundingClientRect();
+                return { x: r.left - c.left + r.width / 2, y: r.top - c.top + r.height / 2 };
+            },
+
+            copySelection() {
+                if (this.selection.size === 0) return;
+                const copiedNodes = [];
+                const copiedIds = new Set(this.selection);
+                const center = { x: 0, y: 0 };
+
+                this.selection.forEach(id => {
+                    const n = this.nodes.find(node => node.id === id);
+                    if (n) {
+                        copiedNodes.push({ type: n.type, x: n.x, y: n.y, properties: JSON.parse(JSON.stringify(n.properties)), id: n.id });
+                        center.x += n.x;
+                        center.y += n.y;
+                    }
+                });
+                center.x /= copiedNodes.length;
+                center.y /= copiedNodes.length;
+
+                copiedNodes.forEach(n => {
+                    n.relX = n.x - center.x;
+                    n.relY = n.y - center.y;
+                });
+
+                const copiedConns = this.connections.filter(c => copiedIds.has(c.fromNode) && copiedIds.has(c.toNode))
+                    .map(c => ({ fromNode: c.fromNode, fromSocket: c.fromSocket, toNode: c.toNode, toSocket: c.toSocket }));
+
+                this.clipboard = { nodes: copiedNodes, connections: copiedConns };
+            },
+
+            pasteSelection() {
+                if (!this.clipboard) return;
+                this.selection.clear();
+                document.querySelectorAll('.node.selected').forEach(n => n.classList.remove('selected'));
+
+                const containerRect = this.container.getBoundingClientRect();
+                const cx = (this.lastMouse && this.lastMouse.x !== undefined) ? (this.lastMouse.x - this.pan.x) : ((containerRect.width / 2) - this.pan.x);
+                const cy = (this.lastMouse && this.lastMouse.y !== undefined) ? (this.lastMouse.y - this.pan.y) : ((containerRect.height / 2) - this.pan.y);
+
+                const idMap = {};
+
+                this.clipboard.nodes.forEach(nData => {
+                    const newId = this.createNodeDOM(nData.type, cx + nData.relX, cy + nData.relY, null, JSON.parse(JSON.stringify(nData.properties)));
+                    idMap[nData.id] = newId;
+                    this.selection.add(newId);
+                    document.getElementById(newId).classList.add('selected');
+                });
+
+                this.clipboard.connections.forEach(c => {
+                    const newFromId = idMap[c.fromNode];
+                    const newToId = idMap[c.toNode];
+                    if (newFromId && newToId) {
+                        this.addConnection(newFromId, c.fromSocket, newToId, c.toSocket);
+                    }
+                });
+            },
+
+            handleMouseDown(e) {
+                if (e.button === 2) return;
+                const socket = e.target.closest('.socket');
+                if (socket) {
+                    this.dragState = {
+                        type: 'cable',
+                        fromNode: socket.dataset.nodeId,
+                        fromSocket: socket.dataset.socketId,
+                        fromType: socket.dataset.type
+                    };
+                    return;
+                }
+
+                const node = e.target.closest('.node');
+                if (node && e.target.closest('.node-header')) {
+                    if (!e.ctrlKey && !this.selection.has(node.id)) {
+                        this.selection.clear();
+                        document.querySelectorAll('.node.selected').forEach(n => n.classList.remove('selected'));
+                    }
+                    this.selection.add(node.id);
+                    node.classList.add('selected');
+
+                    const startPos = [];
+                    this.selection.forEach(id => {
+                        const n = this.nodes.find(n => n.id === id);
+                        if (n) startPos.push({ id, x: n.x, y: n.y });
+                    });
+
+                    this.dragState = {
+                        type: 'nodes',
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        startPos
+                    };
+                    // mark nodes as dirty for optimized cable updates
+                    this._dirtyNodes = new Set(this.selection);
+                    return;
+                }
+
+                if (!node) {
+                    this.selection.clear();
+                    document.querySelectorAll('.node.selected').forEach(n => n.classList.remove('selected'));
+
+                    if (e.button === 1 || e.shiftKey) {
+                        this.dragState = { type: 'pan', startX: e.clientX, startY: e.clientY, panX: this.pan.x, panY: this.pan.y };
+                    } else {
+                        this.dragState = { type: 'box', startX: e.clientX, startY: e.clientY };
+                        this.selectionBox.style.display = 'block';
+                    }
+                }
+            },
+
+            handleMouseMove(e) {
+                if (!this.dragState) return;
+
+                if (this.dragState.type === 'cable') {
+                    const rect = this.content.getBoundingClientRect();
+                    const mx = e.clientX - rect.left;
+                    const my = e.clientY - rect.top;
+                    if (!this.dragState.tempLine) {
+                        this.dragState.tempLine = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                        this.dragState.tempLine.classList.add("cable");
+                        this.svgLayer.appendChild(this.dragState.tempLine);
+                    }
+                    const fromNode = this.nodes.find(n => n.id === this.dragState.fromNode);
+                    const sock = (fromNode && fromNode.sockets && fromNode.sockets[`output:${this.dragState.fromSocket}`]) || (fromNode && fromNode.el.querySelector(`[data-socket-id="${this.dragState.fromSocket}"]`));
+                    const p1 = this.getSocketPos(sock);
+                    const ctrl = Math.max(Math.abs(p1.x - mx) * 0.5, 50);
+                    this.dragState.tempLine.setAttribute("d", `M ${p1.x} ${p1.y} C ${p1.x + ctrl} ${p1.y}, ${mx - ctrl} ${my}, ${mx} ${my}`);
+                }
+
+                if (this.dragState.type === 'nodes') {
+                    const dx = e.clientX - this.dragState.startX;
+                    const dy = e.clientY - this.dragState.startY;
+                    this.dragState.startPos.forEach(({ id, x, y }) => {
+                        const n = this.nodes.find(n => n.id === id);
+                        if (n) {
+                            n.x = x + dx;
+                            n.y = y + dy;
+                            n.el.style.transform = `translate(${n.x}px, ${n.y}px)`;
+                            if (!this._dirtyNodes) this._dirtyNodes = new Set();
+                            this._dirtyNodes.add(n.id);
+                        }
+                    });
+                    this.scheduleUpdateConnections();
+                }
+
+                if (this.dragState.type === 'pan') {
+                    const dx = e.clientX - this.dragState.startX;
+                    const dy = e.clientY - this.dragState.startY;
+                    this.pan.x = this.dragState.panX + dx;
+                    this.pan.y = this.dragState.panY + dy;
+                    this.updateTransform();
+                    this.scheduleUpdateConnections();
+                }
+
+                if (this.dragState.type === 'box') {
+                    const rect = this.container.getBoundingClientRect();
+                    const x1 = Math.min(this.dragState.startX, e.clientX) - rect.left;
+                    const y1 = Math.min(this.dragState.startY, e.clientY) - rect.top;
+                    const x2 = Math.max(this.dragState.startX, e.clientX) - rect.left;
+                    const y2 = Math.max(this.dragState.startY, e.clientY) - rect.top;
+                    this.selectionBox.style.left = x1 + 'px';
+                    this.selectionBox.style.top = y1 + 'px';
+                    this.selectionBox.style.width = (x2 - x1) + 'px';
+                    this.selectionBox.style.height = (y2 - y1) + 'px';
+                }
+            },
+
+            handleMouseUp(e) {
+                if (!this.dragState) return;
+
+                if (this.dragState.type === 'cable') {
+                    if (this.dragState.tempLine) this.dragState.tempLine.remove();
+                    const target = e.target.closest('.socket');
+                    if (target && target.dataset.type !== this.dragState.fromType) {
+                        const from = this.dragState.fromType === 'output' ? 
+                            { node: this.dragState.fromNode, socket: this.dragState.fromSocket } :
+                            { node: target.dataset.nodeId, socket: target.dataset.socketId };
+                        const to = this.dragState.fromType === 'output' ?
+                            { node: target.dataset.nodeId, socket: target.dataset.socketId } :
+                            { node: this.dragState.fromNode, socket: this.dragState.fromSocket };
+                        this.addConnection(from.node, from.socket, to.node, to.socket);
+                    }
+                }
+
+                if (this.dragState.type === 'box') {
+                    const rect = this.container.getBoundingClientRect();
+                    const x1 = Math.min(this.dragState.startX, e.clientX) - rect.left;
+                    const y1 = Math.min(this.dragState.startY, e.clientY) - rect.top;
+                    const x2 = Math.max(this.dragState.startX, e.clientX) - rect.left;
+                    const y2 = Math.max(this.dragState.startY, e.clientY) - rect.top;
+
+                    this.nodes.forEach(n => {
+                        const nr = n.el.getBoundingClientRect();
+                        const cr = this.container.getBoundingClientRect();
+                        const nx = nr.left - cr.left;
+                        const ny = nr.top - cr.top;
+                        if (nx >= x1 && nx <= x2 && ny >= y1 && ny <= y2) {
+                            this.selection.add(n.id);
+                            n.el.classList.add('selected');
+                        }
+                    });
+                    this.selectionBox.style.display = 'none';
+                }
+
+                // clear dirty set after finishing drag so next rAF updates redraw all
+                if (this._dirtyNodes) { this._dirtyNodes.clear(); }
+                this.scheduleUpdateConnections();
+
+                this.dragState = null;
+            }
+        };
+
+        // ============ GRAPH UI ============
+        const GraphUI = {
+            ctxMenu: document.getElementById('ctx-menu'),
+
+            showNodeSearch(x, y) {
+                this.ctxMenu.innerHTML = '';
+                const categories = {};
+                Object.keys(NodeDefinitions).forEach(key => {
+                    const cat = NodeDefinitions[key].cat;
+                    if (!categories[cat]) categories[cat] = [];
+                    categories[cat].push({ key, def: NodeDefinitions[key] });
+                });
+
+                Object.keys(categories).forEach(cat => {
+                    const header = document.createElement('div');
+                    header.className = 'ctx-header';
+                    header.textContent = cat;
+                    this.ctxMenu.appendChild(header);
+
+                    categories[cat].forEach(({ key, def }) => {
+                        const item = document.createElement('div');
+                        item.className = 'ctx-item';
+                        item.textContent = def.label;
+                        item.onclick = () => {
+                            const rect = GraphSystem.container.getBoundingClientRect();
+                            const gx = x - rect.left - GraphSystem.pan.x;
+                            const gy = y - rect.top - GraphSystem.pan.y;
+                            GraphSystem.createNodeDOM(key, gx, gy);
+                            this.hide();
+                        };
+                        this.ctxMenu.appendChild(item);
+                    });
+
+                    if (Object.keys(categories).indexOf(cat) < Object.keys(categories).length - 1) {
+                        const div = document.createElement('div');
+                        div.className = 'ctx-divider';
+                        this.ctxMenu.appendChild(div);
+                    }
+                });
+
+                this.show(x, y);
+            },
+
+            showNodeContext(x, y, nodeId) {
+                this.ctxMenu.innerHTML = `
+                    <div class="ctx-item" onclick="GraphUI.duplicateNode('${nodeId}')">Duplicar</div>
+                    <div class="ctx-divider"></div>
+                    <div class="ctx-item" onclick="GraphSystem.deleteSelectedNodes(); GraphUI.hide();">Eliminar</div>
+                `;
+                this.show(x, y);
+            },
+
+            duplicateNode(nodeId) {
+                const n = GraphSystem.nodes.find(node => node.id === nodeId);
+                if (n) {
+                    GraphSystem.createNodeDOM(n.type, n.x + 20, n.y + 20, null, JSON.parse(JSON.stringify(n.properties)));
+                }
+                this.hide();
+            },
+
+            show(x, y) {
+                this.ctxMenu.style.left = x + 'px';
+                this.ctxMenu.style.top = y + 'px';
+                this.ctxMenu.style.display = 'block';
+                setTimeout(() => {
+                    const clickHandler = () => {
+                        this.hide();
+                        document.removeEventListener('click', clickHandler);
+                    };
+                    document.addEventListener('click', clickHandler);
+                }, 10);
+            },
+
+            hide() {
+                this.ctxMenu.style.display = 'none';
+            }
+        };
+
+        // ============ NODE EXECUTION ENGINE ============
+        const NodeExecutor = {
+            execute(obj, eventType, eventData = {}) {
+                if (!obj.nodeGraph || !obj.nodeGraph.nodes) return;
+                const nodes = obj.nodeGraph.nodes;
+                const conns = obj.nodeGraph.connections;
+
+                const startNodes = nodes.filter(n => n.type === eventType);
+                startNodes.forEach(start => {
+                    const def = NodeDefinitions[start.type] || { outputs: [] };
+                    const outputs = def.outputs || [];
+                    const output = outputs.find(o => {
+                        if (eventType === 'EVENT_INPUT_KEY') {
+                            if (eventData.pressed && o.id === 'pressed') return true;
+                            if (eventData.released && o.id === 'released') return true;
+                            return false;
+                        }
+                        return o.type === 'exec';
+                    });
+                    if (output) this.runChain(obj, start.id, output.id, nodes, conns, eventData);
+                });
+            },
+
+            runChain(obj, nodeId, outputId, nodes, conns, ctx = {}) {
+                const nextConns = conns.filter(c => c.fromNode === nodeId && c.fromSocket === outputId);
+                nextConns.forEach(conn => {
+                    const targetNode = nodes.find(n => n.id === conn.toNode);
+                    if (targetNode) {
+                        this.executeNode(obj, targetNode, nodes, conns, ctx);
+                        const def = NodeDefinitions[targetNode.type] || { outputs: [] };
+                        const execOut = (def.outputs || []).find(o => o.type === 'exec');
+                        if (execOut) this.runChain(obj, targetNode.id, execOut.id, nodes, conns, ctx);
+                    }
+                });
+            },
+
+            executeNode(obj, node, nodes, conns, ctx) {
+                const type = node.type;
+                const props = node.properties || {};
+
+                if (type === 'ACTION_MOVE_WASD') {
+                    const speed = this.getInputValue(obj, node, 'speed', nodes, conns, ctx) || props.speed || 5;
+                    const axis = Input.getAxis('wasd', props.player || 1);
+                    obj.transform.x += axis.x * speed;
+                    obj.transform.y += axis.y * speed;
+                    obj.requestUpdatePos();
+                }
+
+                if (type === 'ACTION_MOVE_FORWARD') {
+                    const speed = this.getInputValue(obj, node, 'speed', nodes, conns, ctx) || 5;
+                    const rad = (obj.transform.rotation || 0) * Math.PI / 180;
+                    obj.transform.x += Math.cos(rad) * speed;
+                    obj.transform.y += Math.sin(rad) * speed;
+                    obj.requestUpdatePos();
+                }
+
+                if (type === 'ACTION_ROTATE_MOUSE') {
+                    const dx = Input.mouse.worldX - obj.transform.x;
+                    const dy = Input.mouse.worldY - obj.transform.y;
+                    obj.transform.rotation = Math.atan2(dy, dx) * 180 / Math.PI;
+                    obj.requestUpdateRotation();
+                }
+
+                if (type === 'ACTION_SET_VELOCITY') {
+                    const vx = this.getInputValue(obj, node, 'vx', nodes, conns, ctx) || 0;
+                    const vy = this.getInputValue(obj, node, 'vy', nodes, conns, ctx) || 0;
+                    if (!obj.velocity) obj.velocity = { x: 0, y: 0 };
+                    obj.velocity.x = parseFloat(vx);
+                    obj.velocity.y = parseFloat(vy);
+                }
+
+                if (type === 'ACTION_SPAWN') {
+                    const tag = this.getInputValue(obj, node, 'tag', nodes, conns, ctx) || props.tag || 'obj-bullet';
+                    const x = this.getInputValue(obj, node, 'x', nodes, conns, ctx) || obj.transform.x;
+                    const y = this.getInputValue(obj, node, 'y', nodes, conns, ctx) || obj.transform.y;
+                    Engine.spawnObject(tag, parseFloat(x), parseFloat(y));
+                }
+
+                if (type === 'ACTION_DESTROY') {
+                    Engine.destroyObject(obj);
+                }
+
+                if (type === 'ACTION_EMIT_PARTICLES') {
+                    const count = this.getInputValue(obj, node, 'count', nodes, conns, ctx) || 10;
+                    ParticleSystem.emit(obj.transform.x, obj.transform.y, { count: parseInt(count), color: props.color || '#ff6b00' });
+                }
+
+                if (type === 'CONDITION_KEY_HOLD') {
+                    const key = props.key || 'space';
+                    const isHeld = Input.isDown(key);
+                    const outSocket = isHeld ? 'true' : 'false';
+                    const nextConns = conns.filter(c => c.fromNode === node.id && c.fromSocket === outSocket);
+                    nextConns.forEach(conn => {
+                        const targetNode = nodes.find(n => n.id === conn.toNode);
+                        if (targetNode) {
+                            this.executeNode(obj, targetNode, nodes, conns, ctx);
+                            const def = NodeDefinitions[targetNode.type] || { outputs: [] };
+                            const execOut = (def.outputs || []).find(o => o.type === 'exec');
+                            if (execOut) this.runChain(obj, targetNode.id, execOut.id, nodes, conns, ctx);
+                        }
+                    });
+                }
+
+                if (type === 'CONDITION_DISTANCE') {
+                    const tx = parseFloat(this.getInputValue(obj, node, 'tx', nodes, conns, ctx) || 0);
+                    const ty = parseFloat(this.getInputValue(obj, node, 'ty', nodes, conns, ctx) || 0);
+                    const maxDist = parseFloat(this.getInputValue(obj, node, 'dist', nodes, conns, ctx) || 50);
+                    const dx = obj.transform.x - tx;
+                    const dy = obj.transform.y - ty;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    const outSocket = dist < maxDist ? 'true' : 'false';
+                    const nextConns = conns.filter(c => c.fromNode === node.id && c.fromSocket === outSocket);
+                    nextConns.forEach(conn => {
+                        const targetNode = nodes.find(n => n.id === conn.toNode);
+                        if (targetNode) {
+                            this.executeNode(obj, targetNode, nodes, conns, ctx);
+                            const def = NodeDefinitions[targetNode.type] || { outputs: [] };
+                            const execOut = (def.outputs || []).find(o => o.type === 'exec');
+                            if (execOut) this.runChain(obj, targetNode.id, execOut.id, nodes, conns, ctx);
+                        }
+                    });
+                }
+
+                if (type === 'VAR_SET') {
+                    const varName = props.name || 'var1';
+                    const val = this.getInputValue(obj, node, 'val', nodes, conns, ctx) || props.default || 0;
+                    if (!obj.variables) obj.variables = {};
+                    obj.variables[varName] = val;
+                }
+            },
+
+            getInputValue(obj, node, inputId, nodes, conns, ctx) {
+                const conn = conns.find(c => c.toNode === node.id && c.toSocket === inputId);
+                if (conn) {
+                    const sourceNode = nodes.find(n => n.id === conn.fromNode);
+                    if (sourceNode) {
+                        if (sourceNode.type === 'DATA_GET_POS') {
+                            return conn.fromSocket === 'x' ? obj.transform.x : obj.transform.y;
+                        }
+                        if (sourceNode.type === 'DATA_MOUSE_POS') {
+                            return conn.fromSocket === 'x' ? Input.mouse.worldX : Input.mouse.worldY;
+                        }
+                        if (sourceNode.type === 'VAR_GET') {
+                            const varName = sourceNode.properties.name || 'var1';
+                            return obj.variables ? obj.variables[varName] : 0;
+                        }
+                    }
+                }
+                return node.properties ? node.properties[inputId] : undefined;
+            }
+        };
+
+        // ============ MAIN ENGINE ============
+        const Engine = {
+            scene: document.getElementById('game-scene'),
+            objects: [],
+            objectIdCounter: 1,
+            selectedElement: null,
+            isPlaying: false,
+            lastTime: 0,
+            fps: 60,
+            frameCount: 0,
+
+            init() {
+                Input.init();
+                GraphSystem.init();
+
+                document.querySelectorAll('.tab').forEach(tab => {
+                    tab.addEventListener('click', () => {
+                        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                        tab.classList.add('active');
+                        document.querySelectorAll('.inspector-content').forEach(c => c.classList.add('hidden'));
+                        document.getElementById(tab.dataset.target).classList.remove('hidden');
+                    });
+                });
+
+                // Maximize node view (fullscreen editor)
+                const btnMax = document.getElementById('btn-maximize');
+                if (btnMax) btnMax.addEventListener('click', () => {
+                    const nv = document.getElementById('node-view');
+                    if (!nv) return;
+                    nv.classList.toggle('maximized');
+                });
+
+                document.getElementById('btn-play').onclick = () => this.play();
+                document.getElementById('btn-stop').onclick = () => this.stop();
+                document.getElementById('btn-apply-nodes').onclick = () => this.applyNodeGraph();
+                document.getElementById('btn-delete').onclick = () => this.deleteSelectedObject();
+
+                ['x', 'y', 'rotation', 'scale', 'color', 'opacity', 'name', 'layer'].forEach(prop => {
+                    const input = document.getElementById('prop-' + prop);
+                    if (input) input.addEventListener('input', () => this.updateProperty(prop, input.value));
+                });
+
+                document.getElementById('chk-debug').onchange = (e) => {
+                    document.querySelector('.debug-overlay')?.classList.toggle('hidden', !e.target.checked);
+                    document.getElementById('stats-panel')?.classList.toggle('hidden', !e.target.checked);
+                };
+
+                document.getElementById('chk-physics').onchange = (e) => {
+                    Physics.enabled = e.target.checked;
+                };
+
+                document.getElementById('chk-hide-cursor').onchange = (e) => {
+                    this.scene.style.cursor = e.target.checked ? 'none' : 'default';
+                };
+
+                this.scene.addEventListener('click', (e) => {
+                    if (this.isPlaying) return;
+                    if (e.target === this.scene) return this.deselectAll();
+                    const obj = e.target.closest('[data-object-id]');
+                    if (obj) this.selectObject(obj);
+                });
+
+                // dragging handlers (global) for viewport objects
+                window.addEventListener('mousemove', (e) => {
+                    if (!Engine._dragging) return;
+                    const drag = Engine._dragging;
+                    const sceneRect = this.scene.getBoundingClientRect();
+                    const nx = Math.round(e.clientX - sceneRect.left - drag.offsetX);
+                    const ny = Math.round(e.clientY - sceneRect.top - drag.offsetY);
+                    const obj = this.objects.find(o => o.id === drag.objId);
+                    if (obj) { obj.transform.x = nx; obj.transform.y = ny; obj.requestUpdatePos(); }
+                });
+                window.addEventListener('mouseup', (e) => { if (Engine._dragging) Engine._dragging = null; });
+
+                // disable browser context menu over the scene and graph container
+                document.addEventListener('contextmenu', (e) => {
+                    if (e.target.closest('#graph-container') || e.target.closest('#game-scene') || e.target.closest('#node-view')) { e.preventDefault();
+                        // If right-click inside node-view but GraphSystem didn't get it, show node search menu as fallback
+                        const nodeView = e.target.closest('#node-view');
+                        if (nodeView && !e.target.closest('.node')) {
+                            GraphUI.showNodeSearch(e.clientX, e.clientY);
+                        }
+                    }
+                });
+
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Escape' && this.isPlaying) this.stop();
+                });
+
+                this.createDefaultObjects();
+            },
+
+            createDefaultObjects() {
+                const player = this.createObject('Player', 512, 384, { w: 40, h: 40 }, '#00ff00', 1);
+                // default node graph: WASD movement
+                player.nodeGraph = {
+                    nodes: [
+                        { id: 'p1', type: 'EVENT_UPDATE', x: 50, y: 40, properties: {} },
+                        { id: 'p2', type: 'ACTION_MOVE_WASD', x: 220, y: 40, properties: { speed: 4, player: 1 } }
+                    ],
+                    connections: [ { fromNode: 'p1', fromSocket: 'exec', toNode: 'p2', toSocket: 'exec' } ],
+                    pan: { x: 0, y: 0 }
+                };
+
+                const enemy = this.createObject('Enemy', 200, 200, { w: 30, h: 30 }, '#ff0000', 2);
+                // enemy simple default: no nodeGraph by default
+                const wall = this.createObject('Wall', 512, 600, { w: 200, h: 20 }, '#808080', 3);
+            },
+
+            createObject(name, x, y, size, color, id) {
+                const objId = id || this.objectIdCounter++;
+                const el = document.createElement('div');
+                el.dataset.objectId = objId;
+                el.style.cssText = `
+                    position: absolute;
+                    left: ${x}px;
+                    top: ${y}px;
+                    width: ${size.w}px;
+                    height: ${size.h}px;
+                    background: ${color};
+                    border: 2px solid rgba(255,255,255,0.3);
+                    transform-origin: center;
+                    transition: transform 0.1s;
+                `;
+                this.scene.appendChild(el);
+
+                const obj = {
+                    id: objId,
+                    name: name,
+                    el: el,
+                    transform: { x, y, rotation: 0, scale: 1 },
+                    appearance: { color, opacity: 1 },
+                    layer: 5,
+                    velocity: { x: 0, y: 0 },
+                    components: {},
+                    nodeGraph: null,
+                    variables: {},
+                    requestUpdatePos: function() {
+                        this.el.style.left = this.transform.x + 'px';
+                        this.el.style.top = this.transform.y + 'px';
+                    },
+                    requestUpdateRotation: function() {
+                        this.el.style.transform = `rotate(${this.transform.rotation}deg) scale(${this.transform.scale})`;
+                    },
+                    getBoundingClientRect: function() {
+                        return this.el.getBoundingClientRect();
+                    }
+                };
+
+                // set initial visual state
+                obj.requestUpdatePos();
+                obj.requestUpdateRotation();
+                obj.el.style.background = color;
+                obj.el.style.zIndex = obj.layer;
+
+                // enable drag on scene objects (left-mouse) when not playing
+                el.addEventListener('mousedown', (e) => {
+                    if (Engine.isPlaying) return;
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    Engine._dragging = { objId: objId, offsetX: e.clientX - el.getBoundingClientRect().left, offsetY: e.clientY - el.getBoundingClientRect().top };
+                    Engine.selectObject(el);
+                });
+
+                this.objects.push(obj);
+                this.refreshHierarchy();
+                return obj;
+            },
+
+            spawnObject(tag, x, y) {
+                // support tag as id (number) or name (string)
+                let template = this.objects.find(o => o.id == tag);
+                if(!template) template = this.objects.find(o => o.name && String(o.name).toLowerCase() === String(tag).toLowerCase());
+                if (!template) return;
+                const clone = this.createObject(template.name + '_clone', x, y, 
+                    { w: template.el.offsetWidth, h: template.el.offsetHeight }, 
+                    template.appearance.color);
+                if (template.nodeGraph) {
+                    clone.nodeGraph = JSON.parse(JSON.stringify(template.nodeGraph));
+                }
+                if (template.components) {
+                    clone.components = JSON.parse(JSON.stringify(template.components));
+                }
+                if (template.velocity) {
+                    clone.velocity = { ...template.velocity };
+                }
+                return clone;
+            },
+
+            destroyObject(obj) {
+                obj.el.remove();
+                this.objects = this.objects.filter(o => o !== obj);
+                this.refreshHierarchy();
+            },
+
+            selectObject(el) {
+                this.deselectAll();
+                this.selectedElement = this.objects.find(o => o.el === el);
+                if (!this.selectedElement) return;
+
+                el.classList.add('selected-object');
+                this.loadProperties(this.selectedElement);
+                GraphSystem.loadGraph(this.selectedElement.nodeGraph);
+                ComponentSystem.refreshComponentList();
+                document.getElementById('graph-title').textContent = this.selectedElement.name || `Objeto #${this.selectedElement.id}`;
+            },
+
+            deselectAll() {
+                document.querySelectorAll('.selected-object').forEach(el => el.classList.remove('selected-object'));
+                this.selectedElement = null;
+                document.getElementById('properties-form').classList.add('hidden');
+                GraphSystem.clear();
+                document.getElementById('graph-title').textContent = '<Selecciona un Objeto>';
+            },
+
+            loadProperties(obj) {
+                document.getElementById('properties-form').classList.remove('hidden');
+                document.getElementById('prop-x').value = obj.transform.x;
+                document.getElementById('prop-y').value = obj.transform.y;
+                document.getElementById('prop-rotation').value = obj.transform.rotation;
+                document.getElementById('prop-scale').value = obj.transform.scale;
+                document.getElementById('prop-color').value = obj.appearance.color;
+                document.getElementById('prop-opacity').value = obj.appearance.opacity;
+                document.getElementById('prop-id').value = obj.id;
+                document.getElementById('prop-name').value = obj.name || '';
+                document.getElementById('prop-layer').value = obj.layer;
+            },
+
+            updateProperty(prop, value) {
+                if (!this.selectedElement) return;
+                const obj = this.selectedElement;
+
+                if (prop === 'x' || prop === 'y') {
+                    obj.transform[prop] = parseFloat(value);
+                    obj.requestUpdatePos();
+                }
+                if (prop === 'rotation') {
+                    obj.transform.rotation = parseFloat(value);
+                    obj.requestUpdateRotation();
+                }
+                if (prop === 'scale') {
+                    obj.transform.scale = parseFloat(value);
+                    obj.requestUpdateRotation();
+                }
+                if (prop === 'color') {
+                    obj.appearance.color = value;
+                    obj.el.style.background = value;
+                }
+                if (prop === 'opacity') {
+                    obj.appearance.opacity = parseFloat(value);
+                    obj.el.style.opacity = value;
+                }
+                if (prop === 'name') {
+                    obj.name = value;
+                    this.refreshHierarchy();
+                }
+                if (prop === 'layer') {
+                    obj.layer = parseInt(value);
+                    obj.el.style.zIndex = value;
+                }
+            },
+
+            deleteSelectedObject() {
+                if (!this.selectedElement) return;
+                // avoid blocking browser confirm while playing; skip confirm when playing
+                if (!this.isPlaying) {
+                    if (!confirm('¿Eliminar este objeto?')) return;
+                }
+                this.destroyObject(this.selectedElement);
+                this.deselectAll();
+            },
+
+            applyNodeGraph() {
+                if (!this.selectedElement) return;
+                this.selectedElement.nodeGraph = GraphSystem.serialize();
+                alert('✓ Lógica visual aplicada al objeto');
+            },
+
+            refreshHierarchy() {
+                const list = document.getElementById('hierarchy-list');
+                list.innerHTML = '';
+                this.objects.forEach(obj => {
+                    const li = document.createElement('li');
+                    li.className = 'tree-item';
+                    li.innerHTML = `<span class="tree-item-icon">📦</span> ${obj.name || 'Objeto'} #${obj.id}`;
+                    li.onclick = () => this.selectObject(obj.el);
+                    li.oncontextmenu = (e) => {
+                        e.preventDefault(); e.stopPropagation();
+                        // simple hierarchy context menu
+                        const menuHtml = `
+                            <div class="ctx-item" onclick="(function(){ Engine.objects.find(o=>o.id==${obj.id}) && (Engine.objects.find(o=>o.id==${obj.id}).name=prompt('Nuevo nombre:', '${obj.name||''}')||Engine.objects.find(o=>o.id==${obj.id}).name); GraphUI.hide(); })()">Renombrar</div>
+                            <div class="ctx-item" onclick="(function(){ Engine.destroyObject(Engine.objects.find(o=>o.id==${obj.id})); GraphUI.hide(); })()">Eliminar</div>
+                            <div class="ctx-item" onclick="(function(){ const t=Engine.objects.find(o=>o.id==${obj.id}); if(t) Engine.createObject(t.name+'_copy', t.transform.x+20, t.transform.y+20, {w:t.el.offsetWidth,h:t.el.offsetHeight}, t.appearance.color); GraphUI.hide(); })()">Duplicar</div>
+                        `;
+                        GraphUI.ctxMenu.innerHTML = menuHtml; GraphUI.show(e.clientX, e.clientY);
+                    };
+                    if (this.selectedElement === obj) li.classList.add('active');
+                    list.appendChild(li);
+                });
+                document.getElementById('obj-count').textContent = `${this.objects.length} objetos`;
+            },
+
+            play() {
+                this.isPlaying = true;
+                document.getElementById('btn-play').classList.add('hidden');
+                document.getElementById('btn-stop').classList.remove('hidden');
+                this.lastTime = performance.now();
+                this.gameLoop();
+            },
+
+            stop() {
+                this.isPlaying = false;
+                document.getElementById('btn-play').classList.remove('hidden');
+                document.getElementById('btn-stop').classList.add('hidden');
+                Camera.reset();
+            },
+
+            gameLoop() {
+                if (!this.isPlaying) return;
+
+                const now = performance.now();
+                const dt = now - this.lastTime;
+                this.lastTime = now;
+
+                this.fps = Math.round(1000 / dt);
+                this.frameCount++;
+
+                Input.update();
+
+                this.objects.forEach(obj => {
+                    if (obj.nodeGraph) {
+                        if (this.frameCount === 1) {
+                            NodeExecutor.execute(obj, 'EVENT_START');
+                        }
+                        NodeExecutor.execute(obj, 'EVENT_UPDATE');
+
+                        // iterate real node objects (serialized nodes are arrays)
+                        obj.nodeGraph.nodes.forEach(node => {
+                            if (node && node.type === 'EVENT_INPUT_KEY') {
+                                const key = (node.properties && node.properties.key) || 'e';
+                                if (Input.isJustPressed(key)) NodeExecutor.execute(obj, 'EVENT_INPUT_KEY', { pressed: true });
+                                if (Input.isJustReleased(key)) NodeExecutor.execute(obj, 'EVENT_INPUT_KEY', { released: true });
+                            }
+                        });
+                    }
+
+                    Physics.applyGravity(obj);
+                    Physics.applyVelocity(obj);
+
+                    if (obj.components && obj.components.rigidbody) {
+                        obj.velocity.x *= obj.components.rigidbody.drag || 0.99;
+                        obj.velocity.y *= obj.components.rigidbody.drag || 0.99;
+                    }
+                });
+
+                // Collision detection
+                this.objects.forEach((objA, i) => {
+                    if (!objA.components || !objA.components.collider) return;
+                    
+                    for (let j = i + 1; j < this.objects.length; j++) {
+                        const objB = this.objects[j];
+                        if (!objB.components || !objB.components.collider) continue;
+                        
+                        if (Physics.checkCollision(objA, objB)) {
+                            if (objA.nodeGraph) {
+                                NodeExecutor.execute(objA, 'EVENT_COLLIDE', { other: objB });
+                            }
+                            if (objB.nodeGraph) {
+                                NodeExecutor.execute(objB, 'EVENT_COLLIDE', { other: objA });
+                            }
+                        }
+                    }
+                });
+
+                ParticleSystem.update(dt);
+                Camera.update();
+
+                // Update stats
+                if (this.frameCount % 10 === 0) {
+                    document.getElementById('stat-fps').textContent = this.fps;
+                    document.getElementById('stat-objects').textContent = this.objects.length;
+                    document.getElementById('stat-particles').textContent = ParticleSystem.particles.length;
+                    document.getElementById('stat-camera').textContent = `${Math.round(Camera.x)},${Math.round(Camera.y)}`;
+                }
+
+                requestAnimationFrame(() => this.gameLoop());
+            }
+        };
+
+        // ============ INITIALIZE ============
+        window.addEventListener('DOMContentLoaded', () => {
+            Engine.init();
+        });
+    </script>
+</body>
+</html>
